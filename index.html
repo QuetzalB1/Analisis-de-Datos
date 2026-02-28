@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Academic Performance Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+        rel="stylesheet" />
+    <style type="text/tailwindcss">
+        :root { --primary-color: #4f46e5; --bg-soft: #f8fafc; }
+        body { font-family: 'Lexend', sans-serif; background-color: var(--bg-soft); }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { "primary": "#4f46e5", "accent-blue": "#e0f2fe", "accent-red": "#fef2f2", "accent-orange": "#fff7ed" } } }
+        }
+    </script>
+</head>
+
+<body class="text-slate-800 antialiased">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div class="flex flex-wrap gap-3">
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Carrera</label>
+                    <select id="selCarrera" onchange="updateDashboard()"
+                        class="form-select text-sm border-slate-200 rounded-lg bg-white min-w-[180px]"></select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Año</label>
+                    <select id="selAnio" onchange="updateDashboard()"
+                        class="form-select text-sm border-slate-200 rounded-lg bg-white min-w-[100px]"></select>
+                </div>
+                <button onclick="exportData()"
+                    class="self-end px-4 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2">
+                    <span class="material-symbols-outlined text-lg">download</span> Export Data
+                </button>
+                <input type="file" id="importInput" class="hidden" accept=".csv, .xlsx" onchange="importData()">
+                <button onclick="document.getElementById('importInput').click()"
+                    class="self-end px-4 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2">
+                    <span class="material-symbols-outlined text-lg">upload</span> Import Data
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-slate-500 text-sm font-medium">Average Grade</p>
+                        <h3 id="statAvg" class="text-3xl font-bold text-slate-900 mt-1">--</h3>
+                    </div>
+                    <div class="p-3 rounded-lg bg-accent-blue text-blue-600"><span
+                            class="material-symbols-outlined">grade</span></div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-slate-500 text-sm font-medium">Fail Rate</p>
+                        <h3 id="statFail" class="text-3xl font-bold text-slate-900 mt-1">--%</h3>
+                    </div>
+                    <div class="p-3 rounded-lg bg-accent-red text-red-600"><span
+                            class="material-symbols-outlined">assignment_late</span></div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-slate-500 text-sm font-medium">At-Risk Count</p>
+                        <h3 id="statRisk" class="text-3xl font-bold text-slate-900 mt-1">--</h3>
+                    </div>
+                    <div class="p-3 rounded-lg bg-accent-orange text-orange-600"><span
+                            class="material-symbols-outlined">warning</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <h4 class="font-bold text-slate-900 mb-6">Materias con mayor reprobación</h4>
+                <div id="materiasList" class="space-y-6"></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <h4 class="font-bold text-slate-900 mb-6">Carreras con mayor promedio</h4>
+                <div id="carrerasList" class="space-y-6"></div>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-8">
+            <h4 class="font-bold text-slate-900 mb-6">Tendencia de Promedio por Semestre</h4>
+            <canvas id="trendChart" height="100"></canvas>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <h4 class="font-bold text-slate-900">Alumnos en Riesgo Crítico</h4>
+                <span class="px-2 py-1 bg-accent-red text-red-600 text-[10px] font-bold rounded uppercase">Acción
+                    Crítica</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-50 text-slate-500 text-[10px] font-bold uppercase">
+                        <tr>
+                            <th class="px-6 py-4">ID Estudiante</th>
+                            <th class="px-6 py-4">Carrera</th>
+                            <th class="px-6 py-4">Materia</th>
+                            <th class="px-6 py-4 text-center">Nota</th>
+                            <th class="px-6 py-4 text-right">Estatus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaRiesgo" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let trendChart;
+        const API = "http://127.0.0.1:5000/api";
+
+        async function cargarFiltros() {
+            const res = await fetch(`${API}/filtros`);
+            const data = await res.json();
+            const selC = document.getElementById('selCarrera');
+            const selA = document.getElementById('selAnio');
+            selC.innerHTML = '<option>Todas las Carreras</option>' + data.carreras.map(c => `<option>${c}</option>`).join('');
+            selA.innerHTML = '<option>Todos</option>' + data.anios.map(a => `<option>${a}</option>`).join('');
+        }
+
+        async function updateDashboard() {
+            const c = document.getElementById('selCarrera').value;
+            const a = document.getElementById('selAnio').value;
+            const res = await fetch(`${API}/dashboard?carrera=${encodeURIComponent(c)}&anio=${a}`);
+            const data = await res.json();
+
+            document.getElementById('statAvg').innerText = data.avg;
+            document.getElementById('statFail').innerText = data.fail_rate + "%";
+            document.getElementById('statRisk').innerText = data.risk_count;
+
+            document.getElementById('materiasList').innerHTML = Object.entries(data.materias).map(([n, v]) => `
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium"><span>${n}</span><span>${v.toFixed(0)}%</span></div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                        <div class="bg-red-400 h-full" style="width: ${v}%"></div>
+                    </div>
+                </div>`).join('');
+
+            document.getElementById('carrerasList').innerHTML = Object.entries(data.carreras).map(([n, v]) => `
+                <div>
+                    <div class="flex justify-between text-xs mb-2"><span>${n}</span><span class="font-bold">${v.toFixed(1)}</span></div>
+                    <div class="w-full bg-slate-100 h-8 rounded-lg overflow-hidden flex items-center">
+                        <div class="bg-indigo-500/80 h-full" style="width: ${v * 10}%"></div>
+                    </div>
+                </div>`).join('');
+
+            document.getElementById('tablaRiesgo').innerHTML = data.tabla_riesgo.map(r => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4 text-sm font-semibold">#${r.id_estudiante}</td>
+                    <td class="px-6 py-4 text-sm">${r.carrera}</td>
+                    <td class="px-6 py-4 text-sm">${r.materia}</td>
+                    <td class="px-6 py-4 text-center font-bold text-red-600">${r.calificacion}</td>
+                    <td class="px-6 py-4 text-right"><span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">ALERTA</span></td>
+                </tr>`).join('');
+            // ====== GRAFICA TENDENCIA ======
+            const trendData = data.trend;
+
+            const labels = Object.keys(trendData);
+            const values = Object.values(trendData);
+
+            const ctx = document.getElementById('trendChart').getContext('2d');
+
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Promedio',
+                        data: values,
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79,70,229,0.1)',
+                        tension: 0.3,
+                        fill: true,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#4f46e5'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 0,
+                            max: 10
+                        }
+                    }
+                }
+            });
+        }
+
+        async function importData() {
+            const formData = new FormData();
+            formData.append('file', document.getElementById('importInput').files[0]);
+            await fetch(`${API}/import`, { method: 'POST', body: formData });
+            await cargarFiltros();
+            await updateDashboard();
+        }
+
+        function exportData() { window.location.href = `${API}/export`; }
+
+        window.onload = async () => { await cargarFiltros(); await updateDashboard(); };
+    </script>
+
+</body>
+
+</html>
